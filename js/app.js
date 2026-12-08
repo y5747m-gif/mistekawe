@@ -1119,20 +1119,9 @@
     data.orderNumber = previous && previous.orderNumber ? previous.orderNumber : makeOrderNumber(users);
     data.createdAt = previous && previous.createdAt ? previous.createdAt : new Date().toISOString();
 
-    /* ---- التحويل المباشر إلى واتساب فور إنهاء الاستمارة ----
-       الفتح يحدث synchronously داخل ضغطة المستخدم (قبل أي عملية غير متزامنة)
-       حتى لا يحجب المتصفح النافذة، ولضمان وصول الرسالة كاملة ومنسّقة فورًا. */
-    var directLink = WA && WA.buildLink ? WA.buildLink(data) : '';
-    var openedDirect = false;
-    if (directLink) {
-      try {
-        var how = WA.openLink(directLink, { deferSameTab: true });
-        openedDirect = how === 'new-tab' || how === 'same-tab' || how === 'test-recorded';
-        /* لو حُجبت النافذة المنبثقة: سنحوّل في نفس التبويب بعد حفظ الطلب */
-        if (how === 'deferred') data.__waSameTab = directLink;
-        if (openedDirect) waSent = true;
-      } catch (e) { openedDirect = false; }
-    }
+    /* لا نغادر الصفحة قبل حفظ الطلب محليًا بنجاح. */
+    saving = true;
+    refreshSubmit();
 
     /* كلمة السر لا تُحفظ نصًا: hash فقط (salt + SHA-256) */
     var pw = V.val('password');
@@ -1159,15 +1148,14 @@
       clearDraft();
       lastSubmission = data;
       showSuccess(data);
-      syncToServer(data);            // رفع فعلي إلى /api/registrations
-      /* لو حجب المتصفح نافذة واتساب: نحوّل مباشرة في نفس التبويب بعد حفظ الطلب */
-      if (data.__waSameTab && WA && WA.redirectSameTab) {
-        var sameTab = data.__waSameTab;
-        delete data.__waSameTab;
-        setTimeout(function () { WA.redirectSameTab(sameTab); }, 420);
-      } else if (openedDirect) {
-        showToast(T('📲 فتحنا واتساب أكاديمية رحيق برسالة طلبك الكاملة — أرسلها الآن'));
+      syncToServer(data); // محاولة مزامنة اختيارية، لا تؤخّر فتح واتساب
+      /* رابط واتساب يحمل النص فقط؛ الصور تُرفق من داخل المحادثة. */
+      if (WA && WA.redirectSameTab) {
+        var result = WA.redirectSameTab(WA.buildLink(data));
+        waSent = result !== 'blocked';
+        if (!waSent) showToast(T('⚠ تعذّر فتح واتساب؛ استخدم الزر الأخضر'), true);
       }
+
     }).catch(function (err) {
       saving = false;
       refreshSubmit();

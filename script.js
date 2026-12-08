@@ -179,7 +179,7 @@ function waClean(v){
   return String(v == null ? '' : v)
     .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
     .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
-    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/[\u200B\uFEFF]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -239,7 +239,7 @@ function buildOrderMessage(order){
   L.push('━━━━━━━━━━━━━━━━━━');
   if(o.orderNumber) L.push('🧾 *رقم الطلب:* ' + o.orderNumber);
   L.push('📅 *التاريخ:* ' + new Date().toISOString().slice(0, 10));
-  if(o.customer && (o.customer.name || o.customer.phone || o.customer.address)){
+  if(o.customer && (o.customer.name || o.customer.phone || o.customer.email || o.customer.city || o.customer.address || o.customer.notes)){
     L.push('');
     L.push('👤 *بيانات العميل*');
     if(o.customer.name) L.push('• الاسم: ' + waClean(o.customer.name));
@@ -267,7 +267,7 @@ function buildOrderMessage(order){
   L.push('💰 *الإجمالي: ' + moneyText(total) + ' ر.س*');
   L.push('━━━━━━━━━━━━━━━━━━');
   L.push('✨ مُرسَل مباشرة من متجر ننجاوي.');
-  return L.join('\n').slice(0, 3500);
+  return L.join('\n');
 }
 
 /* رابط واتساب المباشر للفاتورة */
@@ -275,20 +275,16 @@ function buildOrderLink(order){
   return 'https://wa.me/' + RAHEEQ_WA_NUMBER + '?text=' + encodeURIComponent(buildOrderMessage(order));
 }
 
-/* فتح واتساب مباشرة (نافذة جديدة، ثم تحويل في نفس التبويب لو حُجبت) */
+/* التحويل في نفس التبويب يمنع حظر النافذة أو فتح محادثتين. */
 function openWhatsApp(url){
   if(!url) return false;
-  let win = null;
-  try { win = window.open(url, '_blank', 'noopener,noreferrer'); } catch(e) { win = null; }
-  if(win) return true;
-  try { window.location.href = url; return true; } catch(e) { return false; }
+  try { window.location.assign(url); return true; } catch(e) { return false; }
 }
 
 /* إرسال الطلب مباشرة إلى واتساب أكاديمية رحيق */
 function sendOrderToWhatsApp(order){
   const link = buildOrderLink(order);
-  openWhatsApp(link);
-  showToast('📲 فتحنا واتساب أكاديمية رحيق برسالة طلبك كاملة');
+  if(!openWhatsApp(link)) showToast('⚠ تعذّر فتح واتساب، حاول مرة أخرى', true);
   return link;
 }
 

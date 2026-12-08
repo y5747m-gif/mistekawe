@@ -15,7 +15,6 @@
 
   var DEFAULT_NUMBER = '201151947735';   /* رقم أكاديمية رحيق الرسمي */
   var MAX_IMAGES_IN_SHARE = 4;
-  var MAX_TEXT = 4000;
   var lastOpenedUrl = '';
 
   function isEn() {
@@ -33,13 +32,13 @@
   }
   function cleanText(v) {
     return latinDigits(v)
-      .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      .replace(/[\u200B\uFEFF]/g, '')
       .replace(/[ \t]+/g, ' ')
       .trim();
   }
   function cleanMultiline(v) {
     return latinDigits(v)
-      .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      .replace(/[\u200B\uFEFF]/g, '')
       .split(/\r?\n/)
       .map(function (line) { return line.replace(/[ \t]+/g, ' ').trim(); })
       .filter(Boolean)
@@ -253,8 +252,8 @@
         lines.push('  ✓ ' + item.label);
       });
       lines.push(en
-        ? '_(Document images will be attached right here in the chat)_'
-        : '_(مرفق صور المستندات في هذه المحادثة)_');
+        ? '_(Please attach the document images in the WhatsApp chat)_'
+        : '_(يرجى إرفاق صور المستندات داخل محادثة واتساب)_' );
     } else {
       lines.push('📎 ' + (en ? 'Documents to attach: ' : 'المستندات المرفقة للطلب: ') +
         (en ? 'birth certificate, personal photo' : 'شهادة الميلاد • الصورة الشخصية'));
@@ -267,8 +266,7 @@
         : '✨ مُرسَل مباشرة من بوابة ولي الأمر — أكاديمية رحيق.');
     }
 
-    var text = lines.join('\n');
-    return text.length > MAX_TEXT ? text.slice(0, MAX_TEXT - 3) + '...' : text;
+    return lines.join('\n');
   }
 
   /* ---------- بناء رسالة طلب سريع / استفسار منظم تلقائيًا ---------- */
@@ -286,7 +284,7 @@
     if (d.details) lines.push('• ' + (en ? 'Details: ' : 'التفاصيل: ') + cleanMultiline(d.details));
     lines.push('━━━━━━━━━━━━━━━━━━');
     lines.push(en ? '✨ Sent from Raheeq Academy website.' : '✨ مُرسَل من موقع أكاديمية رحيق.');
-    return lines.join('\n').slice(0, MAX_TEXT);
+    return lines.join('\n');
   }
 
   /* ---------- روابط واتساب المباشرة ---------- */
@@ -327,20 +325,8 @@
     } catch (e) { return 'blocked'; }
   }
 
-  /* فتح الرابط مباشرة: نافذة/تطبيق واتساب فورًا، ثم تحويل مباشر في نفس الصفحة بلا أي 404 */
-  function openLink(url, opts) {
-    if (!url || !/^https:\/\/wa\.me\/\d+/.test(url)) return 'blocked';
-    var o = opts || {};
-    lastOpenedUrl = url;
-    if (isTestDom()) return 'new-tab';
-
-    var win = null;
-    try { win = global.open(url, '_blank', 'noopener,noreferrer'); } catch (e) { win = null; }
-    if (win) return 'new-tab';
-
-    /* لو طلب المستدعي إتمام حفظ البيانات أولًا ثم التحويل في نفس التبويب */
-    if (o.deferSameTab) return 'deferred';
-
+  /* نفس التبويب يتجنب حظر النوافذ المنبثقة وفتح المحادثة مرتين. */
+  function openLink(url) {
     return redirectSameTab(url);
   }
 
