@@ -969,6 +969,11 @@ console.log('\n12) التنسيق التلقائي للطلب + التحويل �
     'مسار المنهج يرسل السنة الدراسية');
 
   /* --- رابط wa.me الرسمي + فتح مباشر آمن --- */
+  const longNote = 'ملاحظة 👨‍👩‍👧‍👦 & # '.repeat(500) + 'النهاية';
+  const longMessage = wa.buildMessage(Object.assign({}, full, { healthNotes: longNote }));
+  ok(longMessage.includes('النهاية') && longMessage.includes('👨‍👩‍👧‍👦'), 'الملاحظات الطويلة والإيموجي المركبة لا تُقطع');
+  ok(new URL(wa.buildLink(Object.assign({}, full, { healthNotes: longNote }))).searchParams.get('text') === longMessage, 'الرابط يحافظ على النص الكامل والرموز');
+  ok(wa.buildMessage(Object.assign({}, full, { docs: { photo: { name: 'photo.jpg' } } })).includes('يرجى إرفاق صور المستندات'), 'الرسالة توضّح ضرورة إرفاق الصور');
   const link = wa.buildLink(full);
   ok(link.startsWith('https://wa.me/201151947735?text='), 'الرابط الرسمي 201151947735 وبلا أي مسار آخر');
   ok(decodeURIComponent(link).includes('مواد التأسيس'), 'الرسالة كاملة داخل الرابط');
@@ -981,6 +986,12 @@ console.log('\n12) التنسيق التلقائي للطلب + التحويل �
   ok(res === 'test-recorded' || res === 'new-tab' || res === 'same-tab',
     'داخل الاختبار: يُسجَّل الرابط بلا أي تنقّل حقيقي (' + res + ')');
   ok(wa.lastOpenedUrl() === link, 'آخر رابط مفتوح متاح للمراجعة');
+  let navigated = '';
+  let popupCalls = 0;
+  box.location = { assign(url) { navigated = url; } };
+  box.open = () => { popupCalls++; return null; };
+  ok(wa.openLink(link) === 'same-tab' && navigated === link && popupCalls === 0,
+    'التحويل مرة واحدة في نفس التبويب دون نافذة منبثقة');
 
   /* --- رقم واتساب لا يُقرأ من localStorage أبدًا --- */
   ok(!/localStorage\.(getItem|setItem)/.test(waSrc.replace(/\/\*[\s\S]*?\*\//g, '')),
@@ -994,10 +1005,8 @@ console.log('\n12) التنسيق التلقائي للطلب + التحويل �
   ok(/id="submitBtn"[^>]*type="submit"/.test(html), 'زر الإرسال ما زال submit داخل الاستمارة');
   ok(/id="submitBtn"[\s\S]{0,400}?submit-label/.test(html), 'نص الزر يوضّح أنه إرسال على واتساب');
   ok(/function refreshOrderPreview\(/.test(app), 'app.js يحدّث المعاينة لحظيًا');
-  ok(/WA\.openLink\(directLink,\s*\{\s*deferSameTab:\s*true\s*\}\)/.test(app),
-    'app.js يفتح واتساب فورًا داخل ضغطة الإرسال');
-  ok(/redirectSameTab/.test(app) && /__waSameTab/.test(app),
-    'خطة بديلة: تحويل في نفس التبويب إن حُجبت النافذة');
+  ok(app.includes('WA.redirectSameTab(WA.buildLink(data))'),
+    'بعد حفظ التسجيل يفتح واتساب في نفس التبويب');
   ok(/refreshOrderPreview/.test(app) && /setupOrderPreview/.test(app), 'ربط المعاينة بحقول الاستمارة');
 
   /* --- بيانات الاستلام + كود خصم فعّال + فاتورة واتساب في السلة --- */
@@ -1009,7 +1018,7 @@ console.log('\n12) التنسيق التلقائي للطلب + التحويل �
   ok(/function buildOrderMessage\(/.test(scriptSrc) && /function buildOrderLink\(/.test(scriptSrc),
     'فاتورة الطلب تُبنى وتُرسل كرسالة منسّقة');
   ok(scriptSrc.includes('NANJAWI_PROMOS') && /function promoDiscount\(/.test(scriptSrc), 'أكواد الخصم معرّفة في script.js');
-  ok(/openWhatsApp\(/.test(scriptSrc) && /window\.open\(url/.test(scriptSrc), 'فتح واتساب يتم في نافذة جديدة مع بديل');
+  ok(/openWhatsApp\(/.test(scriptSrc) && /window\.location\.assign\(url/.test(scriptSrc), 'فتح واتساب يتم في نفس التبويب');
   ok(cartSrc.includes('${e(item.name)}') && cartSrc.includes('${e(item.id)}') && cartSrc.includes('const e = escHtml'),
     'كل قيم السلة ما زالت تُهرَّب قبل innerHTML');
   ok(/waDigits\(/.test(cartSrc) && /waDigits\(/.test(scriptSrc), 'أرقام الموبايل تُوحَّد تلقائيًا في المتجر');
